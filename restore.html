@@ -1,13 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="referrer" content="no-referrer">
-<title>小嘱 · 开源离线恢复工具（断网可用）</title>
-<style>
-*{box-sizing:border-box}
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-4pSopZcNfaERaUxTPWf7aGDaraYs4n23ULPFIzpHiF4='; style-src 'sha256-u9YSirBsp/IvJ5vWUWJJreIPfdzIYsdW9LqZzSlmO84='; img-src data:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><title>离线恢复 · 小嘱</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><style>*{box-sizing:border-box}
 body{margin:0;background:#F4F2ED;color:#18242B;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;line-height:1.65;padding:20px 16px 56px}
 main{max-width:720px;margin:0 auto}
 header{margin-bottom:20px}
@@ -16,7 +8,7 @@ h1{font-size:24px;line-height:1.35;margin:12px 0 6px;color:#131E24}
 h2{font-size:18px;margin:0 0 10px}
 h3{font-size:15px;margin:20px 0 8px;color:#1F3C4A}
 .panel{background:#FFFFFF;border:1px solid rgba(24,36,43,.07);border-radius:18px;padding:20px;margin-bottom:16px;box-shadow:0 4px 16px rgba(24,36,43,.035)}
-.muted{color:#667278;font-size:13px;margin:6px 0 12px}
+.muted,.meta{color:#667278;font-size:13px;margin:6px 0 12px}
 label{display:block;font-size:13px;font-weight:600;color:#47545B;margin:12px 0 6px}
 input[type=password],input[type=text],input[type=file]{width:100%;padding:12px 14px;border:1px solid #D8D4CC;border-radius:12px;font-size:15px;background:#FAF9F6;color:#18242B}
 .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
@@ -35,334 +27,173 @@ details{margin-top:14px}
 summary{cursor:pointer;font-size:13px;font-weight:600;color:#2B5061}
 pre{white-space:pre-wrap;word-break:break-word;font-size:12.5px;background:#F8F6F2;padding:12px;border-radius:10px}
 .foot{font-size:12px;color:#828B90;line-height:1.7;margin-top:18px;text-align:center}
-@media print{body{background:#fff;padding:0}form,.local-lock-box,.actions,details,.foot{display:none!important}.panel{border:0;box-shadow:none;padding:0}}
-</style>
-</head>
-<body>
-<main>
-<header>
-  <div class="brand">小嘱 · 开源离线恢复工具</div>
-  <h1>断网可打开，不依赖任何服务器</h1>
-  <p class="muted">本页面使用标准浏览器 WebCrypto API（PBKDF2-SHA256 + AES-256-GCM / ChaCha20-HMAC），且策略强制禁止一切联网请求（connect-src: none）。所有解密仅在当前浏览器内存完成，可保存本页面到本地断网使用。</p>
-</header>
-
-<form id="unlock" class="panel">
-  <h2>打开小嘱加密备份</h2>
-  <p class="muted">支持新版自包含离线备份（.html）及旧版加密备份（.json）。备份密码与账户主密码不同。</p>
-  <label for="backup">选择加密备份文件（.html 或 .json）</label>
-  <input type="file" id="backup" accept=".html,.htm,.json,application/json,text/html" required>
-  <label for="password">16 位纸质恢复码或自定义备份密码</label>
-  <input type="password" id="password" autocomplete="off" required maxlength="128" placeholder="输入 16 位恢复码（有无横杠均可）或自定义备份密码">
-  <div class="actions"><button id="decrypt" type="submit">立即离线解密</button></div>
-  <p id="status" class="status" role="status" aria-live="polite"></p>
-</form>
-
-<section id="result" class="panel hidden" tabindex="-1" aria-label="恢复后的资料">
-  <h2 id="packTitle"></h2>
-  <p id="metadata" class="muted"></p>
-  <p id="packSummary" class="muted"></p>
-  <h3 id="bodyHeading">档案内容</h3>
-  <div id="packBody" class="content"></div>
-  <div id="localLockSection" class="local-lock-box hidden">
-    <h3>私密口令锁 · 离线解锁</h3>
-    <p id="localLockMeta" class="muted"></p>
-    <label for="localPass">输入你的私密口令</label>
-    <input type="password" id="localPass" autocomplete="off" maxlength="64" placeholder="输入私密口令，一次解开匹配的本地加密条目">
-    <div class="actions"><button id="unlockLocal" type="button" class="secondary">离线解锁私密条目</button></div>
-    <p id="localLockStatus" class="status" role="status" aria-live="polite"></p>
-  </div>
-  <div id="attachmentsSection" class="hidden"><h3 id="attachmentsHeading">私密语音留言</h3><div id="attachments"></div></div>
-  <details><summary>导出时的家人权限记录</summary><p class="muted">以下为导出当时的权限快照；离线副本不受线上撤销控制。</p><pre id="rules"></pre></details>
-  <div class="actions">
-    <button id="saveJson" type="button">保存已解密资料（JSON）</button>
-    <button id="print" class="secondary" type="button">打印正文</button>
-    <button id="clear" class="secondary" type="button">清除本页显示</button>
-  </div>
-</section>
-
-<div class="foot">
-  <p>请将备份文件与 16 位纸质恢复码分开妥善保存；恢复码无法由此工具找回。</p>
-  <p>小嘱 · 仅作意愿记录与沟通，不具有法律效力。</p>
-</div>
-</main>
-<script>
-"use strict";
-const $ = id => document.getElementById(id);
-let decoded = null, urls = [], restoreEpoch = 0, localUnlocked = new Map();
-const LL_PREFIX = "[小嘱口令锁:v1:", LL_SUFFIX = "]";
-const LL_DOMAIN = new Uint8Array([120,122,45,108,111,99,107,45,118,49]);
-const SECTION_NAMES = [
-  ["medical","一、医疗意愿"],
-  ["decisions","二、谁替我做决定"],
-  ["care","三、照护：谁照顾我、在哪里、怎么照顾"],
-  ["dependents","四、我在照顾的人和动物"],
-  ["money","五、钱和承诺"],
-  ["messages","六、消息怎么告诉别人，工作怎么交接"],
-  ["privacy","七、隐私与数字生活"],
-  ["ending","八、长远与留话"]
-];
-
-function extractEnvelopeFromText(rawText) {
-  const trimmed = String(rawText || "").trim();
-  if (trimmed.startsWith("{")) return JSON.parse(trimmed);
-  const m = trimmed.match(/<script\s+id="xiaozhu-embedded-backup"\s+type="application\/json">([\s\S]*?)<\/script>/i);
-  if (m) return JSON.parse(m[1]);
+@media print{body{background:#fff;padding:0}form,.local-lock-box,.actions,details,.foot{display:none!important}.panel{border:0;box-shadow:none;padding:0}}</style></head><body><main>
+<header><div class="brand">小嘱 · 离线恢复工具</div><h1>断网可打开，不依赖任何服务器</h1><p class="muted">本页面使用标准浏览器 WebCrypto API（PBKDF2-SHA256 + AES-256-GCM / ChaCha20-HMAC），且策略禁止一切联网请求。文件和密码仅在当前浏览器内存处理，零外部大模型调用。</p></header>
+<form id="unlock" class="panel"><h2>打开加密备份</h2><p class="muted">支持新版自包含离线备份（.html）及旧版加密备份（.json）。备份密码不同于账户主密码。</p><label for="backup">备份文件（.html 或 .json）</label><input type="file" id="backup" accept=".html,.htm,.json,application/json,text/html" required><label for="password">纸质恢复码或备份密码</label><input type="password" id="password" autocomplete="off" required maxlength="128" placeholder="输入 16 位分段恢复码或自定义备份密码"><div class="actions"><button id="decrypt" type="submit">解密并查看</button></div><p id="status" class="status" role="status" aria-live="polite"></p></form>
+<section id="result" class="panel hidden" tabindex="-1" aria-label="恢复后的资料"><h2 id="packTitle"></h2><p id="metadata" class="meta"></p><p id="packSummary" class="muted content"></p><h3 id="bodyHeading">交代内容</h3><div id="packBody" class="content"></div><div id="localLockSection" class="local-lock-box hidden"><h3>私密口令离线解锁</h3><p id="localLockMeta" class="muted"></p><label for="localPass">私密口令</label><input type="password" id="localPass" autocomplete="off" maxlength="64" placeholder="输入统一私密口令，一次解开全部本地加密内容"><div class="actions"><button id="unlockLocal" type="button" class="secondary">离线解锁匹配项</button></div><p id="localLockStatus" class="status" role="status" aria-live="polite"></p></div><div id="actionsSection"><h3>希望接收人怎么做</h3><div id="packActions" class="content"></div></div><div id="attachmentsSection"><h3 id="attachmentsHeading">附件</h3><div id="attachments"></div></div><details><summary>导出时的联系人与规则</summary><p class="muted">这里展示历史规则。离线副本不会执行在线验证码、冷静期和撤销操作。</p><pre id="rules"></pre></details><div class="actions"><button id="saveJson" type="button">保存已解密资料（JSON）</button><button id="print" class="secondary" type="button">打印正文</button><button id="clear" class="secondary" type="button">清除本页显示</button></div><p class="muted">下载的 JSON 和语音/附件是可直接读取的文件，请选择合适的保存位置。</p></section>
+<div class="foot"><p>备份密码与 16 位恢复码无法由此工具找回。请将恢复工具、备份文件和恢复码分别妥善保管。</p><p>离线副本不受线上撤销控制；持有文件和正确密码的人可以直接打开。</p></div></main><script>"use strict";
+const $=id=>document.getElementById(id);
+let decoded=null,urls=[],restoreEpoch=0,localUnlocked=new Map();
+const LL_PREFIX="[小嘱口令锁:v1:",LL_SUFFIX="]",LL_DOMAIN=new Uint8Array([120,122,45,108,111,99,107,45,118,49]);
+function extractEnvelopeFromText(rawText){
+  const trimmed=String(rawText||"").trim();
+  if(trimmed.startsWith("{"))return JSON.parse(trimmed);
+  const m=trimmed.match(/<script\s+id="xiaozhu-embedded-backup"\s+type="application\/json">([\s\S]*?)<\/script>/i);
+  if(m)return JSON.parse(m[1]);
   throw Error("未识别到有效的加密备份数据");
 }
-function bytes(v, max = 33554432) {
-  if (typeof v !== "string" || v.length > Math.ceil(max * 4 / 3) + 8 || (v.length % 4 !== 0) || /[^A-Za-z0-9+/=]/.test(v)) throw Error("备份编码无效");
-  const s = atob(v);
-  if (btoa(s) !== v) throw Error("备份编码无效");
-  if (s.length > max) throw Error("备份过大");
-  return Uint8Array.from(s, c => c.charCodeAt(0));
-}
-function b64urlBytes(v) {
-  if (typeof v !== "string" || !v.length || v.length > 8192 || (v.length % 4 === 1) || /[^A-Za-z0-9_-]/.test(v)) return null;
-  const pad = v.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((v.length + 3) % 4);
-  try { const s = atob(pad); return Uint8Array.from(s, c => c.charCodeAt(0)); } catch { return null; }
-}
-function normalizeRecoveryKey(v) {
-  const raw = String(v || "").trim().toUpperCase().replace(/[\s-]+/g, "");
-  return /^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{16}$/.test(raw)
-    ? raw.slice(0,4) + "-" + raw.slice(4,8) + "-" + raw.slice(8,12) + "-" + raw.slice(12,16)
-    : "";
-}
-function isLocalLock(v) {
-  if (typeof v !== "string") return false;
-  const t = v.trim();
-  if (!t.startsWith(LL_PREFIX) || !t.endsWith(LL_SUFFIX)) return false;
-  const raw = b64urlBytes(t.slice(LL_PREFIX.length, -LL_SUFFIX.length));
-  return !!(raw && raw.length > 60);
-}
-function rotl(v, n) { return ((v << n) | (v >>> (32 - n))) >>> 0; }
-function u32le(b, o) { return (b[o] | (b[o+1] << 8) | (b[o+2] << 16) | (b[o+3] << 24)) >>> 0; }
-function chacha20(key, nonce, input) {
-  const out = new Uint8Array(input.length);
-  for (let off = 0, ctr = 1; off < input.length; off += 64, ctr++) {
-    const st = new Uint32Array(16);
-    st[0]=0x61707865; st[1]=0x3320646e; st[2]=0x79622d32; st[3]=0x6b206574;
-    for (let i = 0; i < 8; i++) st[4+i] = u32le(key, i*4);
-    st[12] = ctr >>> 0; st[13] = u32le(nonce, 0); st[14] = u32le(nonce, 4); st[15] = u32le(nonce, 8);
-    const w = new Uint32Array(st);
-    const qr = (a,b,c,d) => {
-      w[a]=(w[a]+w[b])>>>0; w[d]=rotl(w[d]^w[a],16);
-      w[c]=(w[c]+w[d])>>>0; w[b]=rotl(w[b]^w[c],12);
-      w[a]=(w[a]+w[b])>>>0; w[d]=rotl(w[d]^w[a],8);
-      w[c]=(w[c]+w[d])>>>0; w[b]=rotl(w[b]^w[c],7);
-    };
-    for (let r = 0; r < 10; r++) {
-      qr(0,4,8,12); qr(1,5,9,13); qr(2,6,10,14); qr(3,7,11,15);
-      qr(0,5,10,15); qr(1,6,11,12); qr(2,7,8,13); qr(3,4,9,14);
+function bytes(v,max=33554432){if(typeof v!=="string"||v.length>Math.ceil(max*4/3)+8||(v.length%4!==0)||/[^A-Za-z0-9+/=]/.test(v))throw Error("备份编码无效");const s=atob(v);if(btoa(s)!==v)throw Error("备份编码无效");if(s.length>max)throw Error("备份过大");return Uint8Array.from(s,c=>c.charCodeAt(0));}
+function b64urlBytes(v){if(typeof v!=="string"||!v.length||v.length>8192||(v.length%4===1)||/[^A-Za-z0-9_-]/.test(v))return null;const pad=v.replace(/-/g,"+").replace(/_/g,"/")+"===".slice((v.length+3)%4);try{const s=atob(pad);return Uint8Array.from(s,c=>c.charCodeAt(0));}catch{return null;}}
+function normalizeRecoveryKey(v){const raw=String(v||"").trim().toUpperCase().replace(/[\s-]+/g,"");return /^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{16}$/.test(raw)?raw.slice(0,4)+"-"+raw.slice(4,8)+"-"+raw.slice(8,12)+"-"+raw.slice(12,16):"";}
+function isLocalLock(v){if(typeof v!=="string")return false;const t=v.trim();if(!t.startsWith(LL_PREFIX)||!t.endsWith(LL_SUFFIX))return false;const raw=b64urlBytes(t.slice(LL_PREFIX.length,-LL_SUFFIX.length));return !!(raw&&raw.length>60);}
+function rotl(v,n){return((v<<n)|(v>>>(32-n)))>>>0;}
+function u32le(b,o){return(b[o]|(b[o+1]<<8)|(b[o+2]<<16)|(b[o+3]<<24))>>>0;}
+function chacha20(key,nonce,input){const out=new Uint8Array(input.length);for(let off=0,ctr=1;off<input.length;off+=64,ctr++){const st=new Uint32Array(16);st[0]=0x61707865;st[1]=0x3320646e;st[2]=0x79622d32;st[3]=0x6b206574;for(let i=0;i<8;i++)st[4+i]=u32le(key,i*4);st[12]=ctr>>>0;st[13]=u32le(nonce,0);st[14]=u32le(nonce,4);st[15]=u32le(nonce,8);const w=new Uint32Array(st);const qr=(a,b,c,d)=>{w[a]=(w[a]+w[b])>>>0;w[d]=rotl(w[d]^w[a],16);w[c]=(w[c]+w[d])>>>0;w[b]=rotl(w[b]^w[c],12);w[a]=(w[a]+w[b])>>>0;w[d]=rotl(w[d]^w[a],8);w[c]=(w[c]+w[d])>>>0;w[b]=rotl(w[b]^w[c],7);};for(let r=0;r<10;r++){qr(0,4,8,12);qr(1,5,9,13);qr(2,6,10,14);qr(3,7,11,15);qr(0,5,10,15);qr(1,6,11,12);qr(2,7,8,13);qr(3,4,9,14);}const ks=new Uint8Array(64);for(let i=0;i<16;i++){const v=(w[i]+st[i])>>>0;ks[i*4]=v&255;ks[i*4+1]=(v>>>8)&255;ks[i*4+2]=(v>>>16)&255;ks[i*4+3]=(v>>>24)&255;}const n=Math.min(64,input.length-off);for(let i=0;i<n;i++)out[off+i]=input[off+i]^ks[i];}return out;}
+async function decryptOuter(pass,salt,iv,cipher){const material=await crypto.subtle.importKey("raw",new TextEncoder().encode(pass),"PBKDF2",false,["deriveKey"]);const key=await crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:310000,hash:"SHA-256"},material,{name:"AES-GCM",length:256},false,["decrypt"]);return crypto.subtle.decrypt({name:"AES-GCM",iv,tagLength:128},key,cipher);}
+async function decryptLocalItem(envelope,pass){if(!isLocalLock(envelope))return null;const raw=b64urlBytes(envelope.trim().slice(LL_PREFIX.length,-LL_SUFFIX.length));const salt=raw.subarray(0,16),nonce=raw.subarray(16,28),tag=raw.subarray(28,60),cipher=raw.subarray(60);const baseKey=await crypto.subtle.importKey("raw",new TextEncoder().encode(pass),"PBKDF2",false,["deriveBits"]);const derived=new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:10000,hash:"SHA-256"},baseKey,512));const encKey=derived.subarray(0,32),macKey=derived.subarray(32,64);const msg=new Uint8Array(LL_DOMAIN.length+16+12+cipher.length);msg.set(LL_DOMAIN,0);msg.set(salt,LL_DOMAIN.length);msg.set(nonce,LL_DOMAIN.length+16);msg.set(cipher,LL_DOMAIN.length+28);const hKey=await crypto.subtle.importKey("raw",macKey,{name:"HMAC",hash:"SHA-256"},false,["sign"]);const expected=new Uint8Array(await crypto.subtle.sign("HMAC",hKey,msg));let diff=tag.length^expected.length;for(let i=0;i<tag.length&&i<expected.length;i++)diff|=tag[i]^expected[i];if(diff!==0)return null;return new TextDecoder("utf-8",{fatal:true}).decode(chacha20(encKey,nonce,cipher));}
+function text(id,v){$(id).textContent=typeof v==="string"?v:"";}
+function reset(){decoded=null;localUnlocked.clear();for(const u of urls)URL.revokeObjectURL(u);urls=[];$("result").classList.add("hidden");$("localLockSection").classList.add("hidden");$("localPass").value="";$("unlockLocal").disabled=false;$("attachments").replaceChildren();for(const id of ["packTitle","packSummary","packBody","packActions","metadata","rules","localLockMeta","localLockStatus"])text(id,"");}
+function download(data,name,type="application/octet-stream"){const blob=data instanceof Blob?data:new Blob([data],{type});const url=URL.createObjectURL(blob);urls.push(url);const a=document.createElement("a");a.href=url;a.download=name;a.click();}
+function safeName(name){let n=String(name||"附件").replace(/[\\/<>:"|?*\x00-\x1f]/g,"_").slice(0,160);if(/\.(html?|svg|[cm]?js|exe|cmd|bat|sh|app|url|lnk)$/i.test(n))n+=".bin";return n;}
+const SECTION_NAMES=[["medical","一、医疗意愿"],["decisions","二、谁替我做决定"],["care","三、照护：谁照顾我、在哪里、怎么照顾"],["dependents","四、我在照顾的人和动物"],["money","五、钱和承诺"],["messages","六、消息怎么告诉别人，工作怎么交接"],["privacy","七、隐私与数字生活"],["ending","八、长远安排与留话"]];
+function profilePermissionText(data){
+  const p=data.profile,people=Array.isArray(data.deciders)?data.deciders:[],voices=Array.isArray(data.voices)?data.voices:[];
+  if(!p.fieldPermissions)return JSON.stringify({deciders:people},null,2);
+  const titles={};for(const [section,s]of Object.entries(p.sections)){for(const item of Array.isArray(s.items)?s.items:[])titles[section+"/"+item.id]=item.question;titles[section+"/@note"]=(SECTION_NAMES.find(x=>x[0]===section)?.[1]||section)+"·补充说明";}
+  const lines=[];
+  for(const person of people){
+    lines.push("【"+(person.name||"接收人")+"】");
+    const fields=p.fieldPermissions[person.permissionId]||{};
+    let count=0;
+    for(const [key,mode]of Object.entries(fields)){
+      if(!titles[key]||!["shared","conditional"].includes(mode))continue;
+      lines.push(titles[key]+"："+(mode==="shared"?"现在可看":"急用时看（需冷静期）"));
+      count++;
     }
-    const ks = new Uint8Array(64);
-    for (let i = 0; i < 16; i++) {
-      const v = (w[i] + st[i]) >>> 0;
-      ks[i*4]=v&255; ks[i*4+1]=(v>>>8)&255; ks[i*4+2]=(v>>>16)&255; ks[i*4+3]=(v>>>24)&255;
+    for(const v of voices){
+      const pid=person.permissionId;
+      if(!pid)continue;
+      if(Array.isArray(v.sharedRecipientIds)&&v.sharedRecipientIds.includes(pid)){lines.push("语音·"+(v.title||"语音留言")+"：现在可听");count++;}
+      else if(Array.isArray(v.emergencyRecipientIds)&&v.emergencyRecipientIds.includes(pid)){lines.push("语音·"+(v.title||"语音留言")+"：急用时听（需冷静期）");count++;}
     }
-    const n = Math.min(64, input.length - off);
-    for (let i = 0; i < n; i++) out[off+i] = input[off+i] ^ ks[i];
-  }
-  return out;
-}
-async function decryptOuter(pass, salt, iv, cipher) {
-  const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveKey"]);
-  const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: 310000, hash: "SHA-256" }, material, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
-  return crypto.subtle.decrypt({ name: "AES-GCM", iv, tagLength: 128 }, key, cipher);
-}
-async function decryptLocalItem(envelope, pass) {
-  if (!isLocalLock(envelope)) return null;
-  const raw = b64urlBytes(envelope.trim().slice(LL_PREFIX.length, -LL_SUFFIX.length));
-  const salt = raw.subarray(0,16), nonce = raw.subarray(16,28), tag = raw.subarray(28,60), cipher = raw.subarray(60);
-  const baseKey = await crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveBits"]);
-  const derived = new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", salt, iterations: 10000, hash: "SHA-256" }, baseKey, 512));
-  const encKey = derived.subarray(0,32), macKey = derived.subarray(32,64);
-  const msg = new Uint8Array(LL_DOMAIN.length + 16 + 12 + cipher.length);
-  msg.set(LL_DOMAIN, 0); msg.set(salt, LL_DOMAIN.length); msg.set(nonce, LL_DOMAIN.length + 16); msg.set(cipher, LL_DOMAIN.length + 28);
-  const hKey = await crypto.subtle.importKey("raw", macKey, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const expected = new Uint8Array(await crypto.subtle.sign("HMAC", hKey, msg));
-  let diff = tag.length ^ expected.length;
-  for (let i = 0; i < tag.length && i < expected.length; i++) diff |= tag[i] ^ expected[i];
-  if (diff !== 0) return null;
-  return new TextDecoder("utf-8", { fatal: true }).decode(chacha20(encKey, nonce, cipher));
-}
-function text(id, v) { $(id).textContent = typeof v === "string" ? v : ""; }
-function reset() {
-  decoded = null; localUnlocked.clear();
-  for (const u of urls) URL.revokeObjectURL(u);
-  urls = [];
-  $("result").classList.add("hidden"); $("localLockSection").classList.add("hidden");
-  $("localPass").value = ""; $("unlockLocal").disabled = false; $("attachments").replaceChildren();
-  for (const id of ["packTitle","packSummary","packBody","metadata","rules","localLockMeta","localLockStatus"]) text(id, "");
-}
-function download(data, name, type = "application/octet-stream") {
-  const blob = data instanceof Blob ? data : new Blob([data], { type });
-  const url = URL.createObjectURL(blob); urls.push(url);
-  const a = document.createElement("a"); a.href = url; a.download = name; a.click();
-}
-function safeName(name) {
-  let n = String(name || "附件").replace(/[\\/<>:"|?*\x00-\x1f]/g, "_").slice(0, 160);
-  if (/\.(html?|svg|[cm]?js|exe|cmd|bat|sh|app|url|lnk)$/i.test(n)) n += ".bin";
-  return n;
-}
-function profilePermissionText(data) {
-  const p = data.profile, people = Array.isArray(data.deciders) ? data.deciders : [];
-  if (!p.fieldPermissions) return JSON.stringify({ deciders: people }, null, 2);
-  const titles = {};
-  for (const [sec, s] of Object.entries(p.sections)) {
-    for (const it of Array.isArray(s.items) ? s.items : []) titles[sec + "/" + it.id] = it.question;
-    titles[sec + "/@note"] = (SECTION_NAMES.find(x => x[0] === sec)?.[1] || sec) + "·补充说明";
-  }
-  const lines = [];
-  for (const person of people) {
-    lines.push("【" + (person.name || "接收人") + "】");
-    const fields = p.fieldPermissions[person.permissionId] || {};
-    let cnt = 0;
-    for (const [k, m] of Object.entries(fields)) {
-      if (!titles[k] || !["shared","conditional"].includes(m)) continue;
-      lines.push(titles[k] + "：" + (m === "shared" ? "现在可看" : "应急时开放"));
-      cnt++;
-    }
-    if (!cnt) lines.push("未授权任何字段");
+    if(!count)lines.push("未授权任何字段");
     lines.push("");
   }
-  if (!people.length) lines.push("未设置接收人。");
+  if(!people.length)lines.push("未设置接收人。");
+  lines.push("以上为导出时的设置记录。离线备份包含本人完整资料，不会恢复或授予在线访问权限。");
   return lines.join("\n");
 }
-function displayField(slot, raw) {
-  if (!isLocalLock(raw)) return raw;
-  return localUnlocked.has(slot) ? localUnlocked.get(slot) : "【已加私密口令锁 · 请在下方输入私密口令离线解锁】";
-}
-function renderProfile(data) {
-  const p = data.profile;
-  if (!p || typeof p !== "object" || !p.sections || typeof p.sections !== "object") throw Error("备份内容格式不受支持");
-  const lines = []; let totalLocked = 0, remainingLocked = 0;
-  for (const [key, name] of SECTION_NAMES) {
-    const s = p.sections[key]; if (!s || typeof s !== "object") continue;
-    const items = Array.isArray(s.items) ? s.items : [];
-    if (items.length > 80) throw Error("档案内容超出范围");
-    const note = typeof s.note === "string" ? s.note : "";
-    if (!items.length && !note) continue;
-    lines.push("【" + name + "】");
-    for (const it of items) {
-      const rawAns = typeof it?.answer === "string" ? it.answer : "", slot = key + "/" + String(it?.id || "");
-      if (isLocalLock(rawAns)) { totalLocked++; if (!localUnlocked.has(slot)) remainingLocked++; }
-      lines.push("问：" + (typeof it?.question === "string" ? it.question : ""));
-      lines.push("答：" + displayField(slot, rawAns));
+function displayField(slot,raw){if(!isLocalLock(raw))return raw;return localUnlocked.has(slot)?localUnlocked.get(slot):"【已加私密口令锁 · 请在下方输入私密口令离线解锁】";}
+function renderProfile(data){
+  const p=data.profile;if(!p||typeof p!=="object"||!p.sections||typeof p.sections!=="object")throw Error("备份内容格式不受支持");
+  const lines=[];let totalLocked=0,remainingLocked=0;
+  for(const [key,name] of SECTION_NAMES){
+    const s=p.sections[key];if(!s||typeof s!=="object")continue;
+    const items=Array.isArray(s.items)?s.items:[];if(items.length>80)throw Error("档案内容超出首版范围");
+    const note=typeof s.note==="string"?s.note:"";if(!items.length&&!note)continue;
+    const share=p.fieldPermissions?"按字段和接收人设置":p.sharing&&p.sharing[key]==="shared"?"共享给决定人":"密封";
+    lines.push("【"+name+"】（"+share+(s.complete?"":"，未写完")+"）");
+    for(const it of items){
+      const rawAns=typeof it?.answer==="string"?it.answer:"",slot=key+"/"+String(it?.id||"");
+      if(isLocalLock(rawAns)){totalLocked++;if(!localUnlocked.has(slot))remainingLocked++;}
+      const grp=typeof it?.group==="string"&&it.group.trim()?"["+it.group.trim()+"] ":"";
+      lines.push("问："+grp+(typeof it?.question==="string"?it.question:""));
+      lines.push("答："+displayField(slot,rawAns));
     }
-    if (note) {
-      const nSlot = key + "/@note";
-      if (isLocalLock(note)) { totalLocked++; if (!localUnlocked.has(nSlot)) remainingLocked++; }
-      lines.push("补充：" + displayField(nSlot, note));
+    if(note){
+      const nSlot=key+"/@note";if(isLocalLock(note)){totalLocked++;if(!localUnlocked.has(nSlot))remainingLocked++;}
+      lines.push("补充："+displayField(nSlot,note));
     }
     lines.push("");
   }
-  text("packTitle", "小嘱 · 意愿档案");
-  text("packSummary", p.status === "usable" ? "状态：已整理核心意愿" : "状态：持续整理中");
-  text("packBody", lines.join("\n").trim() || "（档案为空）");
-  $("attachments").replaceChildren();
-  const voices = Array.isArray(data.voices) ? data.voices : [];
-  if (voices.length > 5) throw Error("语音数量超出上限");
-  let vSum = 0;
-  const prepared = voices.map((v, i) => {
-    const raw = bytes(v?.dataBase64, 2097152); vSum += raw.length;
-    const mime = typeof v?.mime === "string" && /^audio\/[a-z0-9.+-]+$/i.test(v.mime) ? v.mime : "audio/mpeg";
-    const ext = mime.includes("mp4") || mime.includes("m4a") || mime.includes("aac") ? ".m4a" : (mime.includes("wav") ? ".wav" : ".mp3");
-    const title = typeof v?.title === "string" && v.title.trim() ? v.title.trim() : ("语音留言" + (i + 1));
-    return { title, durationSec: Number(v?.durationSec) || 0, mime, name: safeName(title + ext), raw };
+  text("packTitle","意愿档案");text("bodyHeading","档案内容");text("packSummary",p.status==="usable"?"已达到可用线":"尚未达到可用线");text("packBody",lines.join("\n").trim()||"（档案为空）");text("packActions","");$("actionsSection").classList.add("hidden");$("attachments").replaceChildren();
+  const voices=Array.isArray(data.voices)?data.voices:[];if(voices.length>5)throw Error("语音留言数量超出上限");
+  let vSum=0;
+  const preparedVoices=voices.map((v,i)=>{
+    const raw=bytes(v?.dataBase64,2097152);vSum+=raw.length;
+    const mime=typeof v?.mime==="string"&&/^audio\/[a-z0-9.+-]+$/i.test(v.mime)?v.mime:"audio/mpeg";
+    const ext=mime.includes("mp4")||mime.includes("m4a")||mime.includes("aac")?".m4a":(mime.includes("wav")?".wav":".mp3");
+    const title=typeof v?.title==="string"&&v.title.trim()?v.title.trim():("语音留言"+(i+1));
+    return {title,durationSec:Number(v?.durationSec)||0,mime,name:safeName(title+ext),raw};
   });
-  if (vSum > 10485760) throw Error("语音总量超出上限");
-  for (const v of prepared) {
-    const row = document.createElement("div"); row.className = "attachment";
-    const name = document.createElement("span"); name.textContent = v.title + "（" + v.durationSec + " 秒 · " + Math.ceil(v.raw.length / 1024) + " KB）";
-    const blobUrl = URL.createObjectURL(new Blob([v.raw], { type: v.mime })); urls.push(blobUrl);
-    const audio = document.createElement("audio"); audio.controls = true; audio.src = blobUrl;
-    const link = document.createElement("a"); link.textContent = "保存语音"; link.href = blobUrl; link.download = v.name;
-    row.append(name, audio, link); $("attachments").append(row);
+  if(vSum>10485760)throw Error("语音留言总量超出上限");
+  for(const v of preparedVoices){
+    const row=document.createElement("div");row.className="attachment";
+    const name=document.createElement("span");name.textContent="🎙 "+v.title+"（"+v.durationSec+" 秒 · "+Math.ceil(v.raw.length/1024)+" KB）";
+    const blobUrl=URL.createObjectURL(new Blob([v.raw],{type:v.mime}));urls.push(blobUrl);
+    const audio=document.createElement("audio");audio.controls=true;audio.src=blobUrl;
+    const link=document.createElement("a");link.textContent="保存语音";link.href=blobUrl;link.download=v.name;
+    row.append(name,audio,link);$("attachments").append(row);
   }
-  $("attachmentsSection").classList.toggle("hidden", !prepared.length);
-  $("localLockSection").classList.toggle("hidden", totalLocked === 0);
-  if (totalLocked > 0) text("localLockMeta", remainingLocked > 0 ? ("包含 " + totalLocked + " 项私密口令加密内容，尚有 " + remainingLocked + " 项待输入口令解锁。") : ("全部 " + totalLocked + " 项私密口令加密内容已在本页临时解锁。"));
-  text("metadata", "导出时间：" + (data.exportedAt || "未提供") + " · 档案版本：" + (p.version ?? "未提供"));
-  text("rules", profilePermissionText(data));
-  decoded = data; $("result").classList.remove("hidden"); $("result").focus();
+  $("attachmentsSection").classList.toggle("hidden",!preparedVoices.length);
+  if($("attachmentsHeading"))$("attachmentsHeading").textContent="私密语音留言";
+  $("localLockSection").classList.toggle("hidden",totalLocked===0);
+  if(totalLocked>0)text("localLockMeta",remainingLocked>0?("本档案包含 "+totalLocked+" 项私密口令加密内容，尚有 "+remainingLocked+" 项待输入口令解锁。"):("全部 "+totalLocked+" 项私密口令加密内容已在本页临时解锁（清除本页或关闭浏览器即恢复锁定）。"));
+  text("metadata","导出时间："+(data.exportedAt||"未提供")+" · 档案版本："+(p.version??"未提供"));
+  text("rules",profilePermissionText(data));
+  decoded=data;$("result").classList.remove("hidden");$("result").focus();
 }
-
-$("unlock").addEventListener("submit", async e => {
-  e.preventDefault();
-  const epoch = ++restoreEpoch; reset();
-  const file = $("backup").files[0], pass = $("password").value;
-  $("status").className = "status";
-  if (!file || !pass) { text("status", "请选择备份文件并输入恢复码或备份密码。"); return; }
-  if (!globalThis.crypto?.subtle) { text("status", "当前浏览器不支持离线解密（WebCrypto），请使用 Chrome / Safari / Edge 等现代浏览器打开。"); return; }
-  $("decrypt").disabled = true; text("status", "正在本机离线解密，全程不会联网……");
-  try {
-    if (file.size > 33554432) throw Error("备份文件不能超过 32MB");
-    const f = extractEnvelopeFromText(await file.text());
-    if (epoch !== restoreEpoch) return;
-    if (!f || f.format !== "leave-to-you-backup/v1" || f.kdf?.name !== "PBKDF2" || f.kdf?.hash !== "SHA-256" || f.kdf?.iterations !== 310000 || f.cipher?.name !== "AES-GCM") throw Error("不支持的备份格式或加密参数");
-    const salt = bytes(f.kdf.salt, 32), iv = bytes(f.cipher.iv, 12), cipher = bytes(f.data);
-    if (salt.length !== 16 || iv.length !== 12 || cipher.length < 16) throw Error("加密参数不完整");
-    let raw;
-    try { raw = await decryptOuter(pass, salt, iv, cipher); }
-    catch (firstErr) {
-      const norm = normalizeRecoveryKey(pass);
-      if (firstErr.name === "OperationError" && norm && norm !== pass) raw = await decryptOuter(norm, salt, iv, cipher);
-      else throw firstErr;
-    }
-    if (epoch !== restoreEpoch) return;
-    const data = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(raw));
-    if (!data || !["小嘱","重要备份","留给你"].includes(data.product) || data.exportVersion !== 2) throw Error("备份内容格式不受支持");
-    renderProfile(data);
-    $("password").value = "";
-    text("status", "已在本机离线恢复。关闭浏览器即可结束查看。");
-  } catch (err) {
-    if (epoch !== restoreEpoch) return;
-    reset(); $("status").className = "status error";
-    text("status", err.name === "OperationError" ? "无法解密：恢复码或备份密码不正确，或文件已损坏。" : ("无法恢复：" + (err.message || "文件格式不正确")));
-  } finally {
-    if (epoch === restoreEpoch) $("decrypt").disabled = false;
-  }
+function render(data){
+  if(!data||!["小嘱","重要备份","留给你"].includes(data.product))throw Error("备份内容格式不受支持");
+  if(data.exportVersion===2)return renderProfile(data);
+  if(data.exportVersion!==1||!data.pack||typeof data.pack.body!=="string")throw Error("备份内容格式不受支持");
+  const p=data.pack;const at=Array.isArray(p.attachments)?p.attachments:[];if(at.length>5)throw Error("附件数量超出首版范围");
+  let sum=0;const prepared=at.map(a=>{const raw=bytes(a.data,5242880);sum+=raw.length;return {name:safeName(a.name),raw};});
+  if(sum>10485760)throw Error("附件总量超出首版范围");
+  text("packTitle",p.title||"未命名交代");text("bodyHeading","交代内容");text("packSummary",p.summary);text("packBody",p.body);text("packActions",p.actionNotes);$("actionsSection").classList.toggle("hidden",!p.actionNotes);$("localLockSection").classList.add("hidden");text("metadata","导出时间："+(data.exportedAt||"未提供")+" · 资料版本："+(p.version??"未提供"));text("rules",JSON.stringify({recipient:p.recipient,approver:p.approver,rule:p.rule,fallbackEnabled:p.fallbackEnabled,waitHours:p.waitHours,allowDownload:p.allowDownload},null,2));
+  for(const a of prepared){const row=document.createElement("div");row.className="attachment";const name=document.createElement("span");name.textContent=a.name+"（"+Math.ceil(a.raw.length/1024)+" KB）";const link=document.createElement("a");link.textContent="保存附件";link.href=URL.createObjectURL(new Blob([a.raw],{type:"application/octet-stream"}));urls.push(link.href);link.download=a.name;row.append(name,link);$("attachments").append(row);}
+  $("attachmentsSection").classList.toggle("hidden",!at.length);if($("attachmentsHeading"))$("attachmentsHeading").textContent="附件";decoded=data;$("result").classList.remove("hidden");$("result").focus();
+}
+$("unlock").addEventListener("submit",async e=>{
+  e.preventDefault();const epoch=++restoreEpoch;reset();$("decrypt").disabled=false;
+  const file=$("backup").files[0],pass=$("password").value;$("status").className="status";
+  if(!file||!pass){text("status","请选择备份文件并输入恢复码或备份密码。");return;}
+  if(!globalThis.crypto?.subtle){text("status","此浏览器不支持所需的离线加密功能，请用 Chrome / Safari / Edge 等现代浏览器打开。");return;}
+  $("decrypt").disabled=true;text("status","正在解密，所有处理均在当前浏览器完成……");
+  try{
+    if(file.size>33554432)throw Error("备份文件不能超过32MB");
+    const fileText=await file.text();if(epoch!==restoreEpoch)return;
+    const f=extractEnvelopeFromText(fileText);
+    if(f.format!=="leave-to-you-backup/v1"||f.kdf?.name!=="PBKDF2"||f.kdf?.hash!=="SHA-256"||f.kdf?.iterations!==310000||f.cipher?.name!=="AES-GCM")throw Error("不支持的备份格式或加密参数");
+    const salt=bytes(f.kdf.salt,32),iv=bytes(f.cipher.iv,12),cipher=bytes(f.data);
+    if(salt.length!==16||iv.length!==12||cipher.length<16)throw Error("加密参数不完整");
+    let raw;try{raw=await decryptOuter(pass,salt,iv,cipher);}catch(firstErr){const norm=normalizeRecoveryKey(pass);if(firstErr.name==="OperationError"&&norm&&norm!==pass){raw=await decryptOuter(norm,salt,iv,cipher);}else throw firstErr;}
+    if(epoch!==restoreEpoch)return;
+    render(JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(raw)));
+    $("password").value="";
+    text("status","已在本机恢复。关闭此页面即可结束查看；已保存的文件需自行保管。");
+  }catch(err){if(epoch!==restoreEpoch)return;reset();$("status").className="status error";text("status",err.name==="OperationError"?"无法解密：密码不正确，或备份已损坏。":"无法恢复："+(err.message||"文件格式不正确"));}
+  finally{if(epoch===restoreEpoch)$("decrypt").disabled=false;}
 });
-
-$("unlockLocal").addEventListener("click", async () => {
-  if (!decoded || decoded.exportVersion !== 2) return;
-  const epoch = restoreEpoch, pass = $("localPass").value;
-  $("localLockStatus").className = "status";
-  if (!pass) { text("localLockStatus", "请输入私密口令。"); return; }
-  $("unlockLocal").disabled = true;
-  try {
-    let cnt = 0; const sections = decoded.profile?.sections || {};
-    for (const [key] of SECTION_NAMES) {
-      const s = sections[key]; if (!s || typeof s !== "object") continue;
-      for (const it of Array.isArray(s.items) ? s.items : []) {
-        const slot = key + "/" + String(it?.id || "");
-        if (isLocalLock(it?.answer) && !localUnlocked.has(slot)) {
-          const plain = await decryptLocalItem(it.answer, pass);
-          if (epoch !== restoreEpoch) return;
-          if (plain !== null) { localUnlocked.set(slot, plain); cnt++; }
-        }
-      }
-      if (typeof s.note === "string" && isLocalLock(s.note) && !localUnlocked.has(key + "/@note")) {
-        const plain = await decryptLocalItem(s.note, pass);
-        if (epoch !== restoreEpoch) return;
-        if (plain !== null) { localUnlocked.set(key + "/@note", plain); cnt++; }
-      }
+$("unlockLocal").addEventListener("click",async()=>{
+  if(!decoded||decoded.exportVersion!==2)return;const epoch=restoreEpoch,pass=$("localPass").value;$("localLockStatus").className="status";
+  if(!pass){text("localLockStatus","请输入私密口令。");return;}
+  $("unlockLocal").disabled=true;
+  try{
+    let unlockedCount=0;const sections=decoded.profile?.sections||{};
+    for(const [key] of SECTION_NAMES){
+      const s=sections[key];if(!s||typeof s!=="object")continue;
+      for(const it of Array.isArray(s.items)?s.items:[]){const slot=key+"/"+String(it?.id||"");if(isLocalLock(it?.answer)&&!localUnlocked.has(slot)){const plain=await decryptLocalItem(it.answer,pass);if(epoch!==restoreEpoch)return;if(plain!==null){localUnlocked.set(slot,plain);unlockedCount++;}}}
+      if(typeof s.note==="string"&&isLocalLock(s.note)&&!localUnlocked.has(key+"/@note")){const plain=await decryptLocalItem(s.note,pass);if(epoch!==restoreEpoch)return;if(plain!==null){localUnlocked.set(key+"/@note",plain);unlockedCount++;}}
     }
-    if (epoch !== restoreEpoch) return;
-    $("localPass").value = "";
-    if (!cnt) { $("localLockStatus").className = "status error"; text("localLockStatus", "口令不匹配任何待解锁条目。"); return; }
-    renderProfile(decoded);
-    text("localLockStatus", "已在本页离线解开 " + cnt + " 项私密内容。");
-  } catch {
-    $("localLockStatus").className = "status error"; text("localLockStatus", "私密口令解锁未完成，请核对口令后重试。");
-  } finally {
-    if (epoch === restoreEpoch) $("unlockLocal").disabled = false;
-  }
+    if(epoch!==restoreEpoch)return;$("localPass").value="";
+    if(!unlockedCount){$("localLockStatus").className="status error";text("localLockStatus","口令不匹配任何待解锁条目。");return;}
+    renderProfile(decoded);text("localLockStatus","已在本页离线解开 "+unlockedCount+" 项内容。");
+  }catch{$("localLockStatus").className="status error";text("localLockStatus","私密口令解锁未完成，请核对口令后重试。");}
+  finally{if(epoch===restoreEpoch)$("unlockLocal").disabled=false;}
 });
-
-$("saveJson").addEventListener("click", () => { if (decoded) download(JSON.stringify(decoded, null, 2), "小嘱-已解密资料.json", "application/json"); });
-$("print").addEventListener("click", () => window.print());
-$("clear").addEventListener("click", () => { restoreEpoch++; reset(); $("backup").value = ""; $("password").value = ""; text("status", "已清除本页显示。"); });
-</script>
-</body>
-</html>
+$("saveJson").addEventListener("click",()=>{
+  if(!decoded)return;
+  const out=JSON.parse(JSON.stringify(decoded));
+  if(out.exportVersion===2&&localUnlocked.size&&out.profile?.sections){
+    for(const [key] of SECTION_NAMES){
+      const s=out.profile.sections[key];if(!s||typeof s!=="object")continue;
+      for(const it of Array.isArray(s.items)?s.items:[]){const slot=key+"/"+String(it?.id||"");if(localUnlocked.has(slot))it.answer=localUnlocked.get(slot);}
+      if(localUnlocked.has(key+"/@note"))s.note=localUnlocked.get(key+"/@note");
+    }
+  }
+  download(JSON.stringify(out,null,2),"小嘱-已解密资料.json","application/json");
+});
+$("print").addEventListener("click",()=>window.print());
+$("clear").addEventListener("click",()=>{restoreEpoch++;reset();$("decrypt").disabled=false;$("backup").value="";$("password").value="";text("status","已清除本页显示。已经下载的文件不受影响。");$("backup").focus();});
+$("backup").addEventListener("change",()=>{restoreEpoch++;reset();$("decrypt").disabled=false;$("password").value="";$("status").className="status";text("status",$("backup").files.length?"已切换备份文件，请输入恢复码或备份密码后解密。":"请选择备份文件并输入恢复码或备份密码。");});</script></body></html>

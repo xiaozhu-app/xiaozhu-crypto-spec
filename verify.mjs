@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -96,4 +97,24 @@ const { sha256, hmacSha256, pbkdf2Sha256, chacha20Xor, utf8Encode } = localLock.
   assert.equal(await localLock.decrypt(restored.profile.sections.money.items[0].answer, 'inner-pass-66'), '仅凭私密口令可读的条目');
 }
 
-console.log('ALL_CRYPTO_VERIFICATIONS_PASSED (SHA-256 / HMAC / PBKDF2 / RFC8439 ChaCha20 / AES-256-GCM / local-lock)');
+// 5) restore.html 严格 CSP（禁止联网、无 unsafe-inline、内联 script/style 哈希一致）与 .html/.json 双格式核验
+{
+  const html = fs.readFileSync(new URL('./restore.html', import.meta.url), 'utf8');
+  const cspMatch = html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/);
+  assert.ok(cspMatch, 'restore.html must declare a meta Content-Security-Policy');
+  const csp = cspMatch[1];
+  assert.match(csp, /connect-src 'none'/, 'CSP must forbid all network requests');
+  assert.doesNotMatch(csp, /unsafe-inline/, 'CSP must not allow unsafe-inline');
+
+  const styleMatch = html.match(/<style>([\s\S]*?)<\/style>/);
+  const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>/);
+  assert.ok(styleMatch && scriptMatch, 'restore.html must contain inline style and script');
+  const styleHash = crypto.createHash('sha256').update(styleMatch[1], 'utf8').digest('base64');
+  const scriptHash = crypto.createHash('sha256').update(scriptMatch[1], 'utf8').digest('base64');
+  assert.ok(csp.includes(`style-src 'sha256-${styleHash}'`), 'CSP style-src hash must match inline style');
+  assert.ok(csp.includes(`script-src 'sha256-${scriptHash}'`), 'CSP script-src hash must match inline script');
+  assert.match(html, /accept="\.html,\.htm,\.json/, 'restore.html must accept both .html and .json backups');
+  assert.match(html, /xiaozhu-embedded-backup/, 'restore.html must support embedded HTML backup extraction');
+}
+
+console.log('ALL_CRYPTO_VERIFICATIONS_PASSED (SHA-256 / HMAC / PBKDF2 / RFC8439 ChaCha20 / AES-256-GCM / local-lock / restore.html CSP)');
